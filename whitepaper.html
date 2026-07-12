@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AlphaCoin (ALPHA) — Whitepaper</title>
+<meta name="description" content="AlphaCoin (ALPHA) whitepaper — utility &amp; governance token of the Kursin / Elite Trade Lab ecosystem. Fixed supply, verified source, anti-bot launch." />
+<link rel="icon" href="logo.png" />
+<style>
+  :root{ --gold:#E7B84B; --gold2:#C7922A; --ink:#0A0E16; --ink2:#141a26; --tx:#EAE6D8; --mut:#9aa1ad; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:radial-gradient(1000px 500px at 50% -10%,#1b2230 0%,var(--ink) 55%);color:var(--tx);line-height:1.7}
+  .wrap{max-width:820px;margin:0 auto;padding:0 22px 80px}
+  a{color:var(--gold);text-decoration:none} a:hover{text-decoration:underline}
+  header{text-align:center;padding:52px 0 20px}
+  header img{width:88px;height:88px}
+  h1{font-size:34px;margin:14px 0 4px;background:linear-gradient(90deg,#FFF6D6,var(--gold),var(--gold2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--mut)}
+  h2{color:#FFF3C9;font-size:22px;margin:34px 0 10px;border-bottom:1px solid rgba(231,184,75,.2);padding-bottom:6px}
+  p,li{color:#d8d4c6;font-size:16px;margin:10px 0}
+  ul{margin-left:22px}
+  code{background:#0c1119;border:1px solid rgba(231,184,75,.25);border-radius:6px;padding:2px 7px;font-size:13.5px;word-break:break-all}
+  table{width:100%;border-collapse:collapse;font-size:15px;margin:12px 0}
+  td,th{padding:9px 8px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left} th{color:var(--gold)}
+  .nav{text-align:center;margin:8px 0 0}
+  .disc{font-size:12.5px;color:#7c828d;margin-top:26px;border-top:1px solid rgba(255,255,255,.08);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="logo.png" alt="AlphaCoin" />
+    <h1>AlphaCoin — Whitepaper</h1>
+    <p class="sub">Utility &amp; governance token of the Kursin / Elite Trade Lab ecosystem</p>
+    <p class="nav"><a href="index.html">← Back to home</a></p>
+  </header>
+
+  <h2>1. Abstract</h2>
+  <p>AlphaCoin (ALPHA) is a BEP-20 token on BNB Smart Chain that serves as the unit of access, fee settlement, staking rewards and governance for the Kursin / Elite Trade Lab platform — an AI trading operator that perceives markets, searches for edges, and executes real, guard-railed on-chain strategies. ALPHA is engineered around three principles: <b>fixed supply</b>, <b>verifiable transparency</b>, and a <b>fair, anti-bot launch</b>.</p>
+
+  <h2>2. Problem</h2>
+  <p>Most new tokens fail for two avoidable reasons: predatory sniper bots that front-run the liquidity event and dump on real buyers, and opaque contracts that hide mint functions, unbounded taxes or blacklists. AlphaCoin addresses both at the smart-contract level rather than with promises.</p>
+
+  <h2>3. The token</h2>
+  <table>
+    <tr><th>Property</th><th>Value</th></tr>
+    <tr><td>Name / Symbol</td><td>AlphaCoin / ALPHA</td></tr>
+    <tr><td>Chain / Standard</td><td>BNB Smart Chain · BEP-20</td></tr>
+    <tr><td>Decimals</td><td>18</td></tr>
+    <tr><td>Max supply</td><td>1,000,000,000 (hard cap, minting renounced)</td></tr>
+    <tr><td>Contract</td><td><code>0x7843651bA7845238413ACb85B0F643286dFfa118</code></td></tr>
+  </table>
+
+  <h2>4. Anti-bot / anti-snipe design</h2>
+  <p>These protections are enforced in the deployed, source-verified contract — not marketing claims:</p>
+  <ul>
+    <li><b>Trading gate.</b> Transfers to/from the AMM pair revert until the owner opens trading, so liquidity can be added with the market closed — sniping the mempool is pointless.</li>
+    <li><b>Dead-block trap.</b> Any wallet buying within the first blocks after opening is auto-flagged, neutralising bots that race the launch.</li>
+    <li><b>Max-wallet &amp; max-transaction limits</b> plus a per-block cooldown blunt whales and multi-buy bundles at launch.</li>
+    <li><b>Tax hard-cap.</b> Buy/sell tax can never exceed 10% — the limit is compiled into the contract, so the owner cannot turn ALPHA into a honeypot.</li>
+    <li>All launch restrictions are <b>looseners only</b> (they can be removed, never tightened past the cap).</li>
+  </ul>
+
+  <h2>5. Transparency</h2>
+  <p>The full Solidity source is published and byte-for-byte verified (“Exact Match”) on both <a href="https://bscscan.com/address/0x7843651bA7845238413ACb85B0F643286dFfa118#code" target="_blank" rel="noopener">BscScan</a> and <a href="https://repo.sourcify.dev/56/0x7843651bA7845238413ACb85B0F643286dFfa118" target="_blank" rel="noopener">Sourcify</a>. Supply is fixed and on-chain minting is permanently renounced. The token is built on audited OpenZeppelin ERC-20 modules (Capped, Burnable, Permit).</p>
+
+  <h2>6. Utility</h2>
+  <ul>
+    <li>Platform access &amp; feature unlocks within Kursin / Elite Trade Lab.</li>
+    <li>Fee settlement for on-chain operations.</li>
+    <li>Staking rewards for aligned holders.</li>
+    <li>Community governance over ecosystem parameters.</li>
+  </ul>
+
+  <h2>7. Liquidity &amp; roadmap</h2>
+  <p>Liquidity is seeded on PancakeSwap V2 (ALPHA/USDT) and grown progressively and transparently on-chain. Near-term milestones: deepen liquidity, list on price aggregators (CoinGecko / CoinMarketCap), publish staking, and expand governance. Every step is verifiable on-chain.</p>
+
+  <h2>8. Disclaimer</h2>
+  <p class="disc">This document is informational and not financial advice. Crypto assets are highly volatile and you may lose your entire capital. Nothing here is a solicitation or a promise of returns. Always verify the contract address independently before interacting. Participate only with funds you can afford to lose.</p>
+</div>
+</body>
+</html>

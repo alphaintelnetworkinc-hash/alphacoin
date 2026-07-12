@@ -1,0 +1,17 @@
+{
+  "name": "AlphaCoin List",
+  "timestamp": "2026-07-12T00:00:00.000Z",
+  "version": { "major": 1, "minor": 0, "patch": 0 },
+  "keywords": ["alphacoin", "alpha", "defi", "bsc"],
+  "logoURI": "https://alphaintelnetworkinc-hash.github.io/alphacoin/logo.png",
+  "tokens": [
+    {
+      "chainId": 56,
+      "address": "0x7843651bA7845238413ACb85B0F643286dFfa118",
+      "name": "AlphaCoin",
+      "symbol": "ALPHA",
+      "decimals": 18,
+      "logoURI": "https://alphaintelnetworkinc-hash.github.io/alphacoin/logo.png"
+    }
+  ]
+}
