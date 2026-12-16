@@ -140,3 +140,9 @@ footer a{color:var(--mut)}
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 @media(max-width:600px){section.s{padding:52px 0}.facts div{border-right:0;border-bottom:1px solid var(--line)}td:first-child{width:45%}}
+
+/* Répartition */
+.bar{background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:6px 0 18px}
+.bar>span{display:block;padding:12px 16px;background:linear-gradient(90deg,var(--gold),var(--gold2));color:#1d1503;font-weight:600;font-size:14.5px}
+table.dist td:first-child{width:auto;color:var(--ink)}
+table.dist a.mono{overflow-wrap:anywhere;font-size:14px}
