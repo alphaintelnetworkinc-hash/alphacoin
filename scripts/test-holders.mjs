@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Test local du lecteur : une fausse chaîne BSC (serveur JSON-RPC sur 127.0.0.1)
-// avec émission, ventes, achats, brûlage et une limite de plage sur eth_getLogs.
-// Vérifie soldes, pourcentages, totaux et reprise incrémentale.
+// Test local du lecteur sur une fausse chaîne BSC (serveur JSON-RPC sur 127.0.0.1) :
+// fenêtre d'historique limitée comme les nœuds gratuits, limite de plage, pannes,
+// quotas, détenteurs anciens jamais revus, reprise incrémentale et glissement de fenêtre.
 import http from "node:http";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -19,28 +19,27 @@ const DEAD = "0x000000000000000000000000000000000000dead";
 const U = (n) => "0x" + n.toString(16).padStart(40, "0");
 const E18 = 10n ** 18n;
 
-let head = 2_000_000;
-const t0 = Date.parse("2026-04-01T00:00:00Z") / 1000;
-const ts = (n) => t0 + Math.floor(n * 0.75);
+let head = 0;
+let archiveFrom = 0; // en dessous, les journaux ne sont pas servis (comme publicnode)
 const events = [];
 const bal = new Map();
+let supply = 0n;
 const move = (block, from, to, amount) => {
   events.push({ block, from, to, amount });
-  if (from !== ZERO) bal.set(from, (bal.get(from) || 0n) - amount);
-  if (to !== ZERO) bal.set(to, (bal.get(to) || 0n) + amount);
+  if (from !== ZERO) bal.set(from, (bal.get(from) || 0n) - amount); else supply += amount;
+  if (to !== ZERO) bal.set(to, (bal.get(to) || 0n) + amount); else supply -= amount;
 };
-let supply = 0n;
-// L'émission a lieu bien après le 1er mai (bloc de départ du lecteur)
-const mayFirst = Math.ceil((Date.parse("2026-05-01T00:00:00Z") / 1000 - t0) / 0.75);
-const mintBlock = mayFirst + 500_000;
-move(mintBlock, ZERO, TREASURY, 1_000_000_000n * E18); supply += 1_000_000_000n * E18;
-move(mintBlock + 10, TREASURY, SECOND, 100_000_000n * E18);
-move(mintBlock + 20, TREASURY, POOL, 50_000_000n * E18);
-for (let i = 1; i <= 40; i++) move(mintBlock + 1000 + i * 3000, POOL, U(1000 + i), BigInt(i) * 12345n * E18 + 7n);
-move(mintBlock + 200000, U(1005), POOL, bal.get(U(1005))); // un acheteur revend tout
-move(mintBlock + 210000, TREASURY, DEAD, 5_000_000n * E18);
-move(mintBlock + 220000, U(1010), ZERO, 1000n * E18); supply -= 1000n * E18; // brûlage réel
-head = mintBlock + 300_000;
+
+// Histoire : émission ancienne (hors fenêtre), un ancien acheteur jamais revu, puis activité récente.
+move(1_000_000, ZERO, SECOND, 1_000_000_000n * E18);
+move(1_000_010, SECOND, POOL, 1_000n * E18);
+move(1_200_000, POOL, U(1), 7n * E18 + 3n); // ancien acheteur, inactif depuis
+head = 20_000_000;
+archiveFrom = head - 4_000_000;
+for (let i = 2; i <= 30; i++) move(archiveFrom + 100_000 + i * 50_000, POOL, U(i), BigInt(i) * E18 + 1n);
+move(archiveFrom + 2_000_000, U(5), POOL, bal.get(U(5))); // revend tout
+move(archiveFrom + 2_100_000, SECOND, DEAD, 1_000n * E18);
+move(archiveFrom + 2_200_000, U(9), ZERO, 1n * E18); // vrai brûlage
 
 const pad = (h) => "0x" + h.replace(/^0x/, "").padStart(64, "0");
 let calls = 0;
@@ -50,14 +49,18 @@ const server = http.createServer(async (req, res) => {
   const { id, method, params } = JSON.parse(body);
   calls++;
   const reply = (result, error) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(error ? { jsonrpc: "2.0", id, error } : { jsonrpc: "2.0", id, result })); };
-  if (calls % 11 === 0) { res.statusCode = 502; return res.end("bad gateway"); } // panne passagère
+  if (calls % 23 === 0) { res.statusCode = 502; return res.end("bad gateway"); }
   if (method === "eth_blockNumber") return reply("0x" + head.toString(16));
-  if (method === "eth_getBlockByNumber") { const n = Number(BigInt(params[0])); return reply(n > head ? null : { number: params[0], timestamp: "0x" + ts(n).toString(16) }); }
+  if (method === "eth_getBlockByNumber") {
+    const n = params[0] === "latest" ? head : Number(BigInt(params[0]));
+    return reply(n > head ? null : { number: "0x" + n.toString(16), timestamp: "0x" + (1_700_000_000 + Math.floor(n * 0.45)).toString(16) });
+  }
   if (method === "eth_getLogs") {
     const f = params[0];
     const a = Number(BigInt(f.fromBlock)), b = Number(BigInt(f.toBlock));
-    if (b - a + 1 > 100_000) return reply(null, { code: -32005, message: "block range is too large" });
-    if (calls % 5 === 0) return reply(null, { code: -32005, message: "limit exceeded" }); // quota d'un nœud
+    if (a < archiveFrom) return reply(null, { code: -32701, message: "Archive requests require a personal token." });
+    if (b - a + 1 > 50_000) return reply(null, { code: -32005, message: "block range is too large" });
+    if (calls % 7 === 0) return reply(null, { code: -32005, message: "limit exceeded" });
     const logs = events.filter((e) => e.block >= a && e.block <= b).map((e, i) => ({
       address: TOKEN, topics: [TRANSFER, pad(e.from), pad(e.to)], data: pad(e.amount.toString(16)),
       blockNumber: "0x" + e.block.toString(16), transactionHash: pad((e.block * 7 + i).toString(16)), removed: false,
@@ -67,7 +70,7 @@ const server = http.createServer(async (req, res) => {
   if (method === "eth_call") {
     const d = params[0].data;
     if (d === "0x18160ddd") return reply(pad(supply.toString(16)));
-    if (d.startsWith("0x70a08231")) { const a = "0x" + d.slice(-40); return reply(pad((bal.get(a) || 0n).toString(16))); }
+    if (d.startsWith("0x70a08231")) { const x = "0x" + d.slice(-40); return reply(pad((bal.get(x) || 0n).toString(16))); }
   }
   reply(null, { code: -32601, message: "method not found" });
 });
@@ -75,63 +78,54 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const url = `http://127.0.0.1:${server.address().port}`;
 
 const dir = await mkdtemp(join(tmpdir(), "holders-"));
-process.env.RPC_URLS = url;
-process.env.OUT_FILE = join(dir, "holders.json");
-process.env.STATE_FILE = join(dir, "state.json");
-process.env.QUIET = "1";
+Object.assign(process.env, { RPC_URLS: url, OUT_FILE: join(dir, "holders.json"), STATE_FILE: join(dir, "state.json"), QUIET: "1", LOOKBACK_DAYS: "40" });
 const here = dirname(fileURLToPath(import.meta.url));
 const { run, share, tokens } = await import(join(here, "holders.mjs"));
+const positive = () => [...bal.entries()].filter(([, v]) => v > 0n);
+const named = new Set([TREASURY, SECOND, POOL, DEAD, TOKEN]);
 
-// Fonctions de mise en forme
+// Mise en forme
 assert.equal(share(1n, 3n), "33.3333");
 assert.equal(share(3n, 3n), "100.0000");
-assert.equal(share(1n, 1000000n), "0.0001");
+assert.equal(share(0n, 3n), "0.0000");
 assert.equal(tokens(1500000000000000000n), "1.5");
-assert.equal(tokens(7n), "0.000000000000000007");
+assert.equal(tokens(-2n * E18), "-2");
 
-// Passage 1 : lecture complète
+// 1. Première lecture : l'ancien acheteur U(1) n'est jamais vu → reste non identifié = son solde exact
 let out = await run();
+assert.ok(out.transfersSince.block >= archiveFrom && out.transfersSince.block < archiveFrom + 100_000, `départ ${out.transfersSince.block}`);
+assert.equal(out.checks.scannedToHead, true);
+assert.equal(out.totalSupply, supply.toString());
+assert.equal(out.unidentified.balance, bal.get(U(1)).toString());
+assert.equal(out.complete, false);
+const k = Object.fromEntries(out.known.map((r) => [r.address, BigInt(r.balance)]));
+for (const a of [TREASURY, SECOND, POOL, DEAD]) assert.equal(k[a], bal.get(a) || 0n, a);
+const others = positive().filter(([a]) => !named.has(a) && a !== U(1));
+assert.equal(out.others.count, others.length);
+assert.equal(BigInt(out.others.balance), others.reduce((s, [, v]) => s + v, 0n));
+assert.equal(Object.values(k).reduce((s, v) => s + v, 0n) + BigInt(out.others.balance) + BigInt(out.unidentified.balance), supply);
+
+// 2. L'ancien acheteur bouge : il devient identifié, le reste tombe à zéro → liste complète
+move(head + 50, U(1), U(99), 2n * E18);
+head += 6_000;
+let before = calls;
+out = await run();
+assert.equal(out.unidentified.balance, "0");
 assert.equal(out.complete, true);
 assert.equal(out.checks.sumMatchesSupply, true);
-assert.equal(out.checks.knownMatchOnChain, true);
-assert.equal(out.checks.noNegativeBalance, true);
-assert.equal(out.totalSupply, supply.toString());
-const expectHolders = [...bal.values()].filter((v) => v > 0n).length;
-assert.equal(out.holderCount, expectHolders);
-assert.equal(out.firstMint.to, TREASURY);
-assert.equal(out.firstMint.block, mintBlock);
-const known = Object.fromEntries(out.known.map((k) => [k.address, BigInt(k.balance)]));
-for (const a of [TREASURY, SECOND, POOL, DEAD]) assert.equal(known[a], bal.get(a) || 0n, a);
-const sumAll = Object.values(known).reduce((s, v) => s + v, 0n) + BigInt(out.others.balance);
-assert.equal(sumAll, supply);
-assert.equal(out.others.count, 39); // 40 acheteurs, un a tout revendu
-assert.equal(out.burnedTokens, "5000000");
+assert.equal(out.others.count, others.length + 2);
+assert.equal(out.holderCount, positive().length);
+assert.ok(calls - before < 120, `reprise trop chère : ${calls - before} appels`);
 
-// Passage 2 : nouveaux transferts, reprise incrémentale sans tout relire
-const before = calls;
-move(head + 100, POOL, U(2000), 42n * E18);
-head += 5000;
+// 3. Longue panne : la fenêtre gratuite dépasse notre position → saut noté, rien d'inventé
+head += 5_000_000;
+archiveFrom = head - 4_000_000;
+move(head - 100, POOL, U(200), 3n * E18);
 out = await run();
-assert.equal(out.checks.sumMatchesSupply, true);
-assert.equal(out.others.count, 40);
-assert.equal(out.holderCount, expectHolders + 1);
-assert.ok(calls - before < 40, `trop d'appels pour une reprise : ${calls - before}`);
 const st = JSON.parse(await readFile(process.env.STATE_FILE, "utf8"));
-assert.equal(st.lastBlock, head - 15);
-
-// Passage 3 : départ trop tardif (après l'émission) → détecté, puis relu plus tôt
-process.env.STATE_FILE = join(dir, "state-late.json");
-process.env.OUT_FILE = join(dir, "holders-late.json");
-process.env.START_TIME = new Date((ts(mintBlock) + 86400) * 1000).toISOString();
-const late = await import(join(here, "holders.mjs") + "?late");
-const errLog = console.error; console.error = () => {};
-out = await late.run();
-console.error = errLog;
-assert.equal(out.checks.sumMatchesSupply, false);
-process.exitCode = 0;
-out = await late.run();
-assert.equal(out.checks.sumMatchesSupply, true);
-assert.equal(out.firstMint.block, mintBlock);
+assert.equal(st.gaps.length, 1);
+assert.equal(out.complete, true);
+assert.equal(out.holderCount, positive().length);
 
 server.close();
-console.log(`OK — ${out.holderCount} détenteurs, somme = offre, reprise incrémentale vérifiée (${calls} appels RPC simulés)`);
+console.log(`OK — ${out.holderCount} détenteurs, reste non identifié détecté puis résolu, reprise et saut de fenêtre vérifiés (${calls} appels RPC simulés)`);

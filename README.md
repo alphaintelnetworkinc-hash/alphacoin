@@ -9,14 +9,17 @@ Site of the ALPHA token (BEP-20, BNB Smart Chain), served by GitHub Pages: https
 
 ## Holder reader
 
-`scripts/holders.mjs` reads every `Transfer` event of the contract from public BNB Smart Chain nodes (no API key, no dependency), rebuilds each balance and checks the result against `totalSupply()` and `balanceOf()`. It names only the known addresses (the two wallets set at deployment, the PancakeSwap pool, the burn address) and counts every other address together as "other holders".
+Free public BNB Smart Chain nodes only serve transfer logs (`eth_getLogs`) for a recent window, and balances for the current block. `scripts/holders.mjs` (no API key, no dependency) therefore:
 
-The workflow `.github/workflows/holders.yml` runs it every 6 hours on GitHub Actions (free for this public repository). It resumes from `data/holders-state.json`, so each run only reads the new blocks, and publishes `holders.json` when the shares change, or once a day. If the reading does not match the chain, the run fails and the page shows a warning.
+1. remembers every address seen in an ALPHA transfer, from the oldest block the free nodes serve, then only the new blocks on each run (`data/holders-state.json`);
+2. reads the current balance of each one with `balanceOf()`, and the supply with `totalSupply()`;
+3. compares: supply − named addresses − other seen addresses = not identified yet. When that rest is zero, the list is complete and checked by the chain itself. Wallets that have not moved since the window started stay in that rest until their next transfer.
 
-- Run it by hand: `node scripts/holders.mjs` (optional: `RPC_URLS=url1,url2`)
+It names only the known addresses (the two wallets set at deployment, the PancakeSwap pool, the burn address) and counts every other address together as "other holders", without trying to find out who they are.
+
+The workflow `.github/workflows/holders.yml` runs it every 6 hours on GitHub Actions (free for this public repository) and publishes `holders.json` when the shares change, or once a day.
+
+- Run it by hand: `node scripts/holders.mjs` (optional: `LOG_RPCS=…`, `CALL_RPCS=…`)
 - Test it on a simulated chain: `node scripts/test-holders.mjs`
+- Check which public nodes serve old logs: `node scripts/probe-rpcs.mjs` (also the manual workflow "Diagnostic des nœuds BSC")
 - If the page cannot load `holders.json`, it reads the known balances live from a public node, and otherwise says that the reading is unavailable.
-- `tokenlist.json` standard token list
-- `logo.png` token logo
-
-Official contract: `0x7843651bA7845238413ACb85B0F643286dFfa118` (chain ID 56).

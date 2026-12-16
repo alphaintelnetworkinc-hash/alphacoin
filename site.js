@@ -104,7 +104,7 @@
     const render = (rows, total, others, meta) => {
       tbody.replaceChildren();
       bar.replaceChildren();
-      const all = rows.concat([others]);
+      const all = rows.filter((r) => !r.after).concat([others], rows.filter((r) => r.after));
       all.forEach((r, i) => {
         const b = BigInt(r.balance);
         const tr = el("tr");
@@ -153,10 +153,14 @@
       };
       const [den, dfr] = fmtDate(j.blockTime || j.generatedAt);
       const [sen, sfr] = fmtTokens(j.totalSupply);
-      const bad = j.checks && (j.checks.sumMatchesSupply === false || j.checks.knownMatchOnChain === false || j.checks.noNegativeBalance === false);
-      let en = `Read on the chain on ${den} (block ${j.block.toLocaleString("en-US")}), from every transfer of the contract since it was deployed. Current supply: ${sen} ALPHA. Updated automatically every 6 hours.`;
-      let fr = `Lu sur la chaîne le ${dfr} (bloc ${j.block.toLocaleString("fr-FR")}), à partir de tous les transferts du contrat depuis son déploiement. Offre actuelle : ${sfr} ALPHA. Mis à jour automatiquement toutes les 6 heures.`;
-      if (!j.complete) { en += " The first full reading is still in progress, so the number of other holders is not shown yet."; fr += " La première lecture complète est encore en cours : le nombre d'autres détenteurs n'est pas encore affiché."; }
+      const rest = j.unidentified ? BigInt(j.unidentified.balance) : 0n;
+      const since = j.transfersSince && j.transfersSince.time ? fmtDate(j.transfersSince.time).map((x) => x.replace(/ (at|à) .*/, "")) : null;
+      if (rest > 0n) rows.push({ en: since ? `Not identified yet (no transfer since ${since[0]})` : "Not identified yet", fr: since ? `Pas encore identifiés (aucun transfert depuis le ${since[1]})` : "Pas encore identifiés", balance: rest.toString(), color: 5, link: true, after: true });
+      const bad = j.checks && j.checks.noNegativeRest === false;
+      let en = `Read on the chain on ${den} (block ${j.block.toLocaleString("en-US")}): current balances from balanceOf(), supply ${sen} ALPHA from totalSupply(). Updated automatically every 6 hours.`;
+      let fr = `Lu sur la chaîne le ${dfr} (bloc ${j.block.toLocaleString("fr-FR")}) : soldes actuels via balanceOf(), offre de ${sfr} ALPHA via totalSupply(). Mis à jour automatiquement toutes les 6 heures.`;
+      if (j.complete) { en += " Every holder is accounted for: the balances add up exactly to the supply."; fr += " Tous les détenteurs sont comptés : les soldes s'additionnent exactement à l'offre."; }
+      else if (rest > 0n) { en += " Free public nodes only keep recent transfers, so wallets that have not moved since then are counted together until they move again."; fr += " Les nœuds publics gratuits ne gardent que les transferts récents : les portefeuilles qui n'ont pas bougé depuis sont comptés ensemble jusqu'à leur prochain mouvement."; }
       if (bad) { en = "Warning: the last reading did not match the chain's totals, so these figures may be wrong. Check them on BscScan. " + en; fr = "Attention : la dernière lecture ne correspondait pas aux totaux de la chaîne, ces chiffres peuvent être faux. Vérifie-les sur BscScan. " + fr; }
       render(rows, total, others, { en, fr, warn: bad });
     };

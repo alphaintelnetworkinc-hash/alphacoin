@@ -51,7 +51,7 @@ jobs:
           git add holders.json data/holders-state.json
           if git diff --cached --quiet; then echo "Rien de nouveau."; exit 0; fi
           # On ne publie que si quelque chose a changé, ou au moins une fois par jour.
-          key='[.known,.others,.holderCount,.complete,.checks,.totalSupply]'
+          key='[.known,.others,.unidentified,.holderCount,.complete,.checks,.totalSupply]'
           new=$(jq -c "$key" holders.json)
           old=$(git show HEAD:holders.json 2>/dev/null | jq -c "$key" 2>/dev/null || echo none)
           last=$(git log -1 --format=%ct -- holders.json 2>/dev/null || echo 0)
