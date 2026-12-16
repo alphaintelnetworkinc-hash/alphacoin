@@ -27,11 +27,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Tester le lecteur sur une fausse chaîne
         run: node scripts/test-holders.mjs
@@ -65,5 +65,9 @@ jobs:
       - name: Signaler un contrôle échoué
         if: steps.read.outputs.code != '0'
         run: |
-          echo "::error::La lecture ne correspond pas à la chaîne ou un nœud n'a pas répondu (code ${{ steps.read.outputs.code }})."
+          case "${{ steps.read.outputs.code }}" in
+            3) echo "::error::Les nœuds publics n'ont pas tout servi : progression gardée, reprise au prochain passage." ;;
+            2) echo "::error::La relecture ne correspond pas aux totaux de la chaîne." ;;
+            *) echo "::error::La lecture a échoué (code ${{ steps.read.outputs.code }})." ;;
+          esac
           exit 1

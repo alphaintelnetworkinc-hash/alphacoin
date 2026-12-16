@@ -34,12 +34,13 @@ export const KNOWN = [
 ];
 
 const RPCS = (process.env.RPC_URLS ||
-  "https://bsc-rpc.publicnode.com,https://bsc-dataseed.bnbchain.org,https://bsc-dataseed1.defibit.io,https://bsc.drpc.org,https://1rpc.io/bnb,https://binance.llamarpc.com")
+  "https://bsc-rpc.publicnode.com,https://bsc-dataseed.bnbchain.org,https://bsc-dataseed1.defibit.io,https://bsc-dataseed1.ninicoin.io,https://bsc.drpc.org,https://1rpc.io/bnb,https://binance.llamarpc.com,https://bsc-mainnet.public.blastapi.io,https://bsc.meowrpc.com,https://rpc-bsc.48.club")
   .split(",").map((s) => s.trim()).filter(Boolean);
 
 const TIME_BUDGET_MS = Number(process.env.TIME_BUDGET_S || 40 * 60) * 1000;
 const START_TIME = Date.parse(process.env.START_TIME || "2026-05-01T00:00:00Z") / 1000;
 const started = Date.now();
+const MIN_CHUNK = Number(process.env.MIN_CHUNK || 500);
 const log = (...a) => { if (!process.env.QUIET) console.log(...a); };
 
 // ---------- JSON-RPC avec rotation des nœuds ----------
@@ -69,7 +70,7 @@ async function rpc(method, params, { tries = RPCS.length * 2 } = {}) {
     } catch (e) {
       lastErr = e;
       // Une erreur « plage trop grande » remonte telle quelle : c'est à l'appelant de réduire.
-      if (method === "eth_getLogs" && e.rpc && /range|limit|too many|exceed|large|10000|block/i.test(e.message)) throw e;
+      if (method === "eth_getLogs" && e.rpc && /range|too many|exceed|large|10000|block/i.test(e.message)) throw e;
       rpcIndex++;
       await new Promise((r) => setTimeout(r, 300 * (i + 1)));
     }
@@ -137,20 +138,35 @@ export async function run() {
     state = { token: TOKEN, chainId: CHAIN_ID, startBlock: from, lastBlock: from - 1, balances: {}, transfers: 0, firstMint: null, chunk: 5000 };
     log(`Première lecture à partir du bloc ${from}`);
   }
+  const save = async () => {
+    state.chunk = chunk;
+    state.balances = Object.fromEntries([...bal].filter(([, v]) => v !== 0n).map(([a, v]) => [a, v.toString()]));
+    await writeFile(STATE, JSON.stringify(state, null, 1) + "\n");
+  };
   const bal = new Map(Object.entries(state.balances).map(([a, v]) => [a, BigInt(v)]));
   let chunk = state.chunk || 5000;
+  let lastSave = Date.now();
   let from = state.lastBlock + 1;
   let complete = from > safeHead;
+  let failures = 0, lastError = null, scanError = null;
 
   while (from <= safeHead) {
     if (Date.now() - started > TIME_BUDGET_MS) { log("Temps écoulé : reprise au prochain passage."); break; }
     const to = Math.min(from + chunk - 1, safeHead);
     let logs;
     try {
-      logs = await rpc("eth_getLogs", [{ address: TOKEN, topics: [TRANSFER], fromBlock: hex(from), toBlock: hex(to) }]);
+      logs = await rpc("eth_getLogs", [{ address: TOKEN, topics: [TRANSFER], fromBlock: hex(from), toBlock: hex(to) }], { tries: 2 });
+      failures = 0;
     } catch (e) {
-      if (chunk > 50) { chunk = Math.max(50, Math.floor(chunk / 2)); continue; }
-      throw e;
+      // Plage trop grande, quota ou nœud en panne : on réduit la plage et on change de nœud.
+      failures++;
+      lastError = e.message;
+      if (failures % 3 === 0) log(`eth_getLogs ${from}-${to} (${RPCS[rpcIndex % RPCS.length]}) : ${e.message}`);
+      if (failures > 60) { log("Trop d'échecs : progression gardée, reprise au prochain passage."); scanError = lastError; break; }
+      chunk = Math.max(MIN_CHUNK, Math.floor(chunk / 2));
+      rpcIndex++;
+      await new Promise((r) => setTimeout(r, Math.min(10000, 500 * failures)));
+      continue;
     }
     for (const l of logs) {
       if (l.removed) continue;
@@ -164,13 +180,12 @@ export async function run() {
     }
     state.lastBlock = to;
     from = to + 1;
+    if (Date.now() - lastSave > 60000) { await save(); lastSave = Date.now(); log(`… bloc ${to} (${safeHead - to} restants, plage ${chunk})`); }
     if (logs.length < 5000 && chunk < 500000) chunk = Math.min(500000, Math.floor(chunk * 1.5));
     if (from > safeHead) complete = true;
   }
-  state.chunk = chunk;
   for (const [a, v] of bal) if (v === 0n) bal.delete(a);
-  state.balances = Object.fromEntries([...bal].map(([a, v]) => [a, v.toString()]));
-  await writeFile(STATE, JSON.stringify(state, null, 1) + "\n");
+  await save();
 
   // Contrôles croisés sur la chaîne
   const supply = await call("0x18160ddd");
@@ -212,6 +227,7 @@ export async function run() {
     firstMint: state.firstMint,
     known: knownRows,
     others: { count: complete ? others.length : null, balance: othersTotal.toString(), tokens: tokens(othersTotal), share: share(othersTotal, supply) },
+    scanError,
     checks: {
       sumMatchesSupply: complete ? derived === supply : null,
       knownMatchOnChain: complete ? knownOk : null,
@@ -220,6 +236,7 @@ export async function run() {
   };
   await writeFile(OUT, JSON.stringify(out, null, 1) + "\n");
   log(`Bloc ${out.block} · complet=${complete} · détenteurs=${out.holderCount} · somme=offre ${out.checks.sumMatchesSupply} · connus=chaîne ${out.checks.knownMatchOnChain}`);
+  if (scanError) process.exitCode = 3;
   if (complete && !out.checks.sumMatchesSupply && !state.firstMint) {
     // L'émission initiale est plus ancienne que le bloc de départ : on recommence 90 jours plus tôt.
     const t0 = await blockTime(state.startBlock);

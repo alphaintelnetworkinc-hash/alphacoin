@@ -57,6 +57,7 @@ const server = http.createServer(async (req, res) => {
     const f = params[0];
     const a = Number(BigInt(f.fromBlock)), b = Number(BigInt(f.toBlock));
     if (b - a + 1 > 100_000) return reply(null, { code: -32005, message: "block range is too large" });
+    if (calls % 5 === 0) return reply(null, { code: -32005, message: "limit exceeded" }); // quota d'un nœud
     const logs = events.filter((e) => e.block >= a && e.block <= b).map((e, i) => ({
       address: TOKEN, topics: [TRANSFER, pad(e.from), pad(e.to)], data: pad(e.amount.toString(16)),
       blockNumber: "0x" + e.block.toString(16), transactionHash: pad((e.block * 7 + i).toString(16)), removed: false,
