@@ -146,3 +146,13 @@ footer a{color:var(--mut)}
 .bar>span{display:block;padding:12px 16px;background:linear-gradient(90deg,var(--gold),var(--gold2));color:#1d1503;font-weight:600;font-size:14.5px}
 table.dist td:first-child{width:auto;color:var(--ink)}
 table.dist a.mono{overflow-wrap:anywhere;font-size:14px}
+/* Répartition en direct */
+.stack{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--bg2);border:1px solid var(--line);margin:4px 0 14px}
+.stack>i{display:block;height:100%;min-width:2px}
+.c0{background:var(--gold)}.c1{background:#8d6a1f}.c2{background:#5fb7c9}.c3{background:#5b6170}.c4{background:#3b4150}.c5{background:#a77bd6}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:baseline}
+.tscroll{overflow-x:auto}
+table.dist .who{display:block;color:var(--ink);font-weight:500}
+table.dist .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.dist td.num{color:var(--ink)}
+.note.warn{color:var(--warn)}

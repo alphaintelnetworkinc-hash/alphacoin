@@ -1,4 +1,4 @@
-/* AlphaCoin (ALPHA) — langue, copie de l'adresse, ajout au portefeuille, graphique */
+/* AlphaCoin (ALPHA) — langue, copie de l'adresse, ajout au portefeuille, parts actuelles */
 {
   const root = document.documentElement;
   const TOKEN = {
@@ -60,18 +60,155 @@
     }
   });
 
-  // Graphique : chargé seulement à la demande (plus léger, rien d'externe avant le clic)
-  const chartBtn = document.getElementById("loadchart");
-  if (chartBtn) chartBtn.addEventListener("click", () => {
-    const box = document.getElementById("chartbox");
-    const frame = document.createElement("iframe");
-    frame.src = "https://dexscreener.com/bsc/0x7AFD534E82540a19b2ecbD83d809812CeFcddBBb?embed=1&theme=dark&info=0";
-    frame.title = "ALPHA/USDT";
-    frame.loading = "lazy";
-    frame.referrerPolicy = "no-referrer";
-    box.replaceChildren(frame);
-    box.classList.add("on");
-  });
+  // Parts actuelles : lecture automatique publiée par le dépôt (holders.json),
+  // avec repli en direct sur un nœud public BNB Chain. Rien n'est inventé :
+  // si aucune source ne répond, la page le dit.
+  const live = document.getElementById("live");
+  if (live) {
+    const tbody = live.querySelector("tbody");
+    const bar = document.getElementById("live-bar");
+    const note = document.getElementById("live-note");
+    const HOLDERS_TAB = "https://bscscan.com/token/" + TOKEN.address + "#balances";
+    const KNOWN = [
+      ["0xd7385f4900ab91a27b267663ed14c7ffd4612672", "Kursin treasury (wallet set at deployment)", "Trésorerie Kursin (portefeuille fixé au déploiement)"],
+      ["0x5245fdb3906c00828a364f8780c875a872a2efba", "Second wallet set at deployment", "Second portefeuille fixé au déploiement"],
+      ["0x7afd534e82540a19b2ecbd83d809812cefcddbbb", "ALPHA / USDT pool on PancakeSwap V2", "Pool ALPHA / USDT sur PancakeSwap V2"],
+      ["0x000000000000000000000000000000000000dead", "Burn address (tokens out of circulation)", "Adresse de brûlage (jetons retirés de la circulation)"],
+    ];
+    const RPCS = ["https://bsc-rpc.publicnode.com", "https://bsc-dataseed.bnbchain.org", "https://bsc.drpc.org", "https://1rpc.io/bnb"];
+    const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    const bi = (en, fr) => { const f = document.createDocumentFragment(); const a = el("span", null, en); a.dataset.l = "en"; const b = el("span", null, fr); b.dataset.l = "fr"; f.append(a, b); return f; };
+    const pad18 = (raw) => raw.padStart(19, "0");
+    const fmtTokens = (raw) => {
+      const p = pad18(raw);
+      const i = BigInt(p.slice(0, -18));
+      const f = p.slice(-18, -16);
+      const en = i.toLocaleString("en-US") + (f !== "00" ? "." + f : "");
+      const fr = i.toLocaleString("fr-FR") + (f !== "00" ? "," + f : "");
+      return [en, fr];
+    };
+    // part en millionièmes -> texte tronqué à 2 décimales
+    const pct = (part, total) => {
+      if (total <= 0n) return ["—", "—"];
+      const m = (part * 1000000n) / total; // 1 = 0,0001 %
+      if (part > 0n && m < 100n) return ["< 0.01%", "< 0,01 %"];
+      const c = m / 100n; const s = (c / 100n).toString() + "." + (c % 100n).toString().padStart(2, "0");
+      return [s + "%", s.replace(".", ",") + " %"];
+    };
+    const fmtDate = (iso) => {
+      const d = new Date(iso);
+      const o = { dateStyle: "long", timeStyle: "short" };
+      return [d.toLocaleString("en-GB", o), d.toLocaleString("fr-FR", o)];
+    };
+
+    const render = (rows, total, others, meta) => {
+      tbody.replaceChildren();
+      bar.replaceChildren();
+      const all = rows.concat([others]);
+      all.forEach((r, i) => {
+        const b = BigInt(r.balance);
+        const tr = el("tr");
+        const td = el("td");
+        const who = el("span", "who");
+        const dot = el("span", "dot c" + (r.color ?? i));
+        who.append(dot, bi(r.en, r.fr));
+        td.append(who);
+        if (r.address) {
+          const a = el("a", "mono", r.address);
+          a.href = "https://bscscan.com/address/" + r.address; a.target = "_blank"; a.rel = "noopener";
+          td.append(a);
+        } else if (r.link) {
+          const a = el("a", null); a.href = HOLDERS_TAB; a.target = "_blank"; a.rel = "noopener";
+          a.append(bi("See them on BscScan", "Les voir sur BscScan"));
+          td.append(a);
+        }
+        const [ten, tfr] = fmtTokens(r.balance);
+        const [pen, pfr] = pct(b, total);
+        const t1 = el("td", "num"); t1.append(bi(ten, tfr));
+        const t2 = el("td", "num"); t2.append(bi(pen, pfr));
+        tr.append(td, t1, t2);
+        tbody.append(tr);
+        if (b > 0n && total > 0n) {
+          const seg = el("i", "c" + (r.color ?? i));
+          seg.style.width = (Number((b * 100000n) / total) / 1000) + "%";
+          bar.append(seg);
+        }
+      });
+      note.replaceChildren(bi(meta.en, meta.fr));
+      note.classList.toggle("warn", !!meta.warn);
+    };
+
+    const fromJson = (j) => {
+      const total = BigInt(j.totalSupply);
+      const rows = j.known.filter((k) => BigInt(k.balance) > 0n || KNOWN.slice(0, 3).some((x) => x[0] === k.address))
+        .map((k) => {
+          const idx = KNOWN.findIndex((x) => x[0] === k.address);
+          return { address: k.address, en: k.label_en, fr: k.label_fr, balance: k.balance, color: idx === 3 ? 4 : idx >= 0 ? idx : 5 };
+        });
+      const n = j.others.count;
+      const others = {
+        en: n == null ? "Other holders" : `Other holders (${n.toLocaleString("en-US")} ${n === 1 ? "address" : "addresses"})`,
+        fr: n == null ? "Autres détenteurs" : `Autres détenteurs (${n.toLocaleString("fr-FR")} ${n === 1 ? "adresse" : "adresses"})`,
+        balance: j.others.balance, color: 3, link: true,
+      };
+      const [den, dfr] = fmtDate(j.blockTime || j.generatedAt);
+      const [sen, sfr] = fmtTokens(j.totalSupply);
+      const bad = j.checks && (j.checks.sumMatchesSupply === false || j.checks.knownMatchOnChain === false || j.checks.noNegativeBalance === false);
+      let en = `Read on the chain on ${den} (block ${j.block.toLocaleString("en-US")}), from every transfer of the contract since it was deployed. Current supply: ${sen} ALPHA. Updated automatically every 6 hours.`;
+      let fr = `Lu sur la chaîne le ${dfr} (bloc ${j.block.toLocaleString("fr-FR")}), à partir de tous les transferts du contrat depuis son déploiement. Offre actuelle : ${sfr} ALPHA. Mis à jour automatiquement toutes les 6 heures.`;
+      if (!j.complete) { en += " The first full reading is still in progress, so the number of other holders is not shown yet."; fr += " La première lecture complète est encore en cours : le nombre d'autres détenteurs n'est pas encore affiché."; }
+      if (bad) { en = "Warning: the last reading did not match the chain's totals, so these figures may be wrong. Check them on BscScan. " + en; fr = "Attention : la dernière lecture ne correspondait pas aux totaux de la chaîne, ces chiffres peuvent être faux. Vérifie-les sur BscScan. " + fr; }
+      render(rows, total, others, { en, fr, warn: bad });
+    };
+
+    const rpcCall = async (data) => {
+      for (const url of RPCS) {
+        try {
+          const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: TOKEN.address, data }, "latest"] }) });
+          const j = await r.json();
+          if (j.result && j.result !== "0x") return BigInt(j.result);
+        } catch (e) {}
+      }
+      throw new Error("rpc");
+    };
+    const fromRpc = async (jsonDate) => {
+      const total = await rpcCall("0x18160ddd");
+      const rows = [];
+      for (let i = 0; i < KNOWN.length; i++) {
+        const [a, en, fr] = KNOWN[i];
+        const b = await rpcCall("0x70a08231" + a.slice(2).padStart(64, "0"));
+        if (b > 0n || i < 3) rows.push({ address: a, en, fr, balance: b.toString(), color: i === 3 ? 4 : i });
+      }
+      const rest = total - rows.reduce((s, r) => s + BigInt(r.balance), 0n);
+      const [den, dfr] = fmtDate(new Date().toISOString());
+      let en = `Read live from a public BNB Chain node on ${den}. The number of other holders needs the full reading, which is not available right now.`;
+      let fr = `Lu en direct sur un nœud public BNB Chain le ${dfr}. Le nombre d'autres détenteurs demande la lecture complète, qui n'est pas disponible pour le moment.`;
+      if (jsonDate) { const [oen, ofr] = fmtDate(jsonDate); en += ` Last full reading: ${oen}.`; fr += ` Dernière lecture complète : ${ofr}.`; }
+      render(rows, total, { en: "Other holders", fr: "Autres détenteurs", balance: rest.toString(), color: 3, link: true }, { en, fr });
+    };
+    const fail = () => {
+      note.replaceChildren(bi("The automatic reading is not available right now. The Holders tab on BscScan shows the current share of each wallet.",
+        "La lecture automatique n'est pas disponible pour le moment. L'onglet Holders de BscScan montre la part actuelle de chaque portefeuille."));
+      note.classList.add("warn");
+      tbody.querySelectorAll("td.num").forEach((t) => { t.textContent = "—"; });
+    };
+
+    (async () => {
+      let j = null;
+      for (const src of ["https://raw.githubusercontent.com/alphaintelnetworkinc-hash/alphacoin/main/holders.json", "holders.json"]) {
+        try {
+          const r = await fetch(src + "?t=" + Math.floor(Date.now() / 300000), { cache: "no-store" });
+          if (r.ok) { const x = await r.json(); if (x && x.totalSupply && x.known) { if (!j || x.block > j.block) j = x; } }
+        } catch (e) {}
+        if (j && Date.now() - Date.parse(j.generatedAt) < 2 * 86400000) break;
+      }
+      const fresh = j && Date.now() - Date.parse(j.generatedAt) < 3 * 86400000;
+      if (j && fresh) return fromJson(j);
+      try { await fromRpc(j && (j.blockTime || j.generatedAt)); }
+      catch (e) { if (j) fromJson(j); else fail(); }
+    })();
+  }
 
   // Année du pied de page
   const y = document.getElementById("year");

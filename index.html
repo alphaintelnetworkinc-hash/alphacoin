@@ -128,19 +128,26 @@
     <p class="intro" data-l="en">The whole supply was created in a single mint when the contract was deployed in July 2026. Minting is renounced, so this is the only issuance there will ever be. From there, tokens move freely between wallets and the pool.</p>
     <p class="intro" data-l="fr">Toute l'offre a été créée en une seule émission au déploiement du contrat, en juillet 2026. La création étant révoquée, il n'y en aura jamais d'autre. Depuis, les jetons circulent librement entre les portefeuilles et la réserve.</p>
     <div class="bar" role="img" aria-label="100% minted at deployment"><span style="width:100%"><span data-l="en">100% minted at deployment · 1,000,000,000 ALPHA</span><span data-l="fr">100 % émis au déploiement · 1 000 000 000 ALPHA</span></span></div>
-    <table class="dist">
-      <thead><tr><th><span data-l="en">Address</span><span data-l="fr">Adresse</span></th><th><span data-l="en">Role</span><span data-l="fr">Rôle</span></th></tr></thead>
+    <h3 style="margin:30px 0 10px"><span data-l="en">Current shares</span><span data-l="fr">Parts actuelles</span></h3>
+    <div class="stack" id="live-bar" aria-hidden="true"></div>
+    <div class="tscroll">
+    <table class="dist" id="live">
+      <thead><tr><th><span data-l="en">Holder</span><span data-l="fr">Détenteur</span></th><th class="num">ALPHA</th><th class="num"><span data-l="en">Share</span><span data-l="fr">Part</span></th></tr></thead>
       <tbody>
-        <tr><td><a class="mono" href="https://bscscan.com/address/0xd7385f4900ab91a27b267663ed14c7ffd4612672" target="_blank" rel="noopener">0xd7385f4900Ab91a27b267663ed14c7FfD4612672</a></td><td><span data-l="en">Kursin treasury, wallet set at deployment</span><span data-l="fr">Trésorerie Kursin, portefeuille fixé au déploiement</span></td></tr>
-        <tr><td><a class="mono" href="https://bscscan.com/address/0x5245fdb3906c00828a364f8780c875a872a2efba" target="_blank" rel="noopener">0x5245fdb3906c00828a364f8780c875a872a2efba</a></td><td><span data-l="en">Second wallet set at deployment</span><span data-l="fr">Second portefeuille fixé au déploiement</span></td></tr>
-        <tr><td><a class="mono" href="https://bscscan.com/address/0x7AFD534E82540a19b2ecbD83d809812CeFcddBBb" target="_blank" rel="noopener">0x7AFD534E82540a19b2ecbD83d809812CeFcddBBb</a></td><td><span data-l="en">ALPHA / USDT liquidity pool on PancakeSwap V2</span><span data-l="fr">Réserve de liquidité ALPHA / USDT sur PancakeSwap V2</span></td></tr>
+        <tr><td><span class="who"><span data-l="en">Kursin treasury (wallet set at deployment)</span><span data-l="fr">Trésorerie Kursin (portefeuille fixé au déploiement)</span></span><a class="mono" href="https://bscscan.com/address/0xd7385f4900ab91a27b267663ed14c7ffd4612672" target="_blank" rel="noopener">0xd7385f4900Ab91a27b267663ed14c7FfD4612672</a></td><td class="num">…</td><td class="num">…</td></tr>
+        <tr><td><span class="who"><span data-l="en">Second wallet set at deployment</span><span data-l="fr">Second portefeuille fixé au déploiement</span></span><a class="mono" href="https://bscscan.com/address/0x5245fdb3906c00828a364f8780c875a872a2efba" target="_blank" rel="noopener">0x5245fdb3906c00828a364f8780c875a872a2efba</a></td><td class="num">…</td><td class="num">…</td></tr>
+        <tr><td><span class="who"><span data-l="en">ALPHA / USDT pool on PancakeSwap V2</span><span data-l="fr">Pool ALPHA / USDT sur PancakeSwap V2</span></span><a class="mono" href="https://bscscan.com/address/0x7AFD534E82540a19b2ecbD83d809812CeFcddBBb" target="_blank" rel="noopener">0x7AFD534E82540a19b2ecbD83d809812CeFcddBBb</a></td><td class="num">…</td><td class="num">…</td></tr>
+        <tr><td><span class="who"><span data-l="en">Other holders</span><span data-l="fr">Autres détenteurs</span></span></td><td class="num">…</td><td class="num">…</td></tr>
       </tbody>
     </table>
-    <div class="btns" style="margin-top:18px">
-      <a class="btn btn-line" href="https://bscscan.com/token/0x7843651bA7845238413ACb85B0F643286dFfa118#balances" target="_blank" rel="noopener"><span data-l="en">See every holder live on BscScan</span><span data-l="fr">Voir tous les détenteurs en direct sur BscScan</span></a>
     </div>
-    <p class="note" style="margin-top:12px" data-l="en">Read from the verified deployment data on Sourcify on 16 December 2026. Balances change with every transfer: the Holders tab on BscScan shows the current share of each wallet.</p>
-    <p class="note" style="margin-top:12px" data-l="fr">Lu dans les données de déploiement vérifiées sur Sourcify le 16 décembre 2026. Les soldes changent à chaque transfert : l'onglet Holders de BscScan montre la part actuelle de chaque portefeuille.</p>
+    <p class="note" id="live-note" style="margin-top:12px"><span data-l="en">Loading the latest on-chain reading…</span><span data-l="fr">Chargement de la dernière lecture sur la chaîne…</span></p>
+    <p class="note" data-l="en">Only the wallets set at deployment, the pool and the burn address are named. Every other address is counted together as “other holders”, without trying to find out who they are. Shares are of the current supply and are cut, never rounded up.</p>
+    <p class="note" data-l="fr">Seuls les portefeuilles fixés au déploiement, la pool et l'adresse de brûlage sont nommés. Toutes les autres adresses sont comptées ensemble comme « autres détenteurs », sans chercher à savoir qui elles sont. Les parts portent sur l'offre actuelle et sont tronquées, jamais arrondies vers le haut.</p>
+    <div class="btns" style="margin-top:18px">
+      <a class="btn btn-line" href="https://bscscan.com/token/0x7843651bA7845238413ACb85B0F643286dFfa118#balances" target="_blank" rel="noopener"><span data-l="en">Check every holder on BscScan</span><span data-l="fr">Vérifier chaque détenteur sur BscScan</span></a>
+      <a class="btn btn-line" href="holders.json" target="_blank" rel="noopener"><span data-l="en">Raw reading (holders.json)</span><span data-l="fr">Lecture brute (holders.json)</span></a>
+    </div>
   </div>
 </section>
 

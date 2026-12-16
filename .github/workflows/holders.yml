@@ -1,0 +1,69 @@
+# Lecture automatique des détenteurs ALPHA.
+# Gratuit : le dépôt est public, donc GitHub Actions ne coûte rien.
+# Toutes les 6 heures, relit les nouveaux transferts du contrat sur un nœud public
+# BNB Smart Chain, met à jour holders.json et le publie avec le site.
+name: Détenteurs ALPHA
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/holders.mjs
+      - scripts/test-holders.mjs
+      - .github/workflows/holders.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: holders
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Tester le lecteur sur une fausse chaîne
+        run: node scripts/test-holders.mjs
+
+      - name: Lire la chaîne
+        id: read
+        env:
+          TIME_BUDGET_S: "2400"
+        run: |
+          set +e
+          node scripts/holders.mjs
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Publier la lecture
+        run: |
+          if [ ! -f holders.json ]; then echo "Aucune lecture produite."; exit 0; fi
+          git add holders.json data/holders-state.json
+          if git diff --cached --quiet; then echo "Rien de nouveau."; exit 0; fi
+          # On ne publie que si quelque chose a changé, ou au moins une fois par jour.
+          key='[.known,.others,.holderCount,.complete,.checks,.totalSupply]'
+          new=$(jq -c "$key" holders.json)
+          old=$(git show HEAD:holders.json 2>/dev/null | jq -c "$key" 2>/dev/null || echo none)
+          last=$(git log -1 --format=%ct -- holders.json 2>/dev/null || echo 0)
+          age=$(( $(date +%s) - ${last:-0} ))
+          if [ "$new" = "$old" ] && [ "$age" -lt 86000 ]; then echo "Parts inchangées, publiées il y a moins d'un jour."; exit 0; fi
+          git config user.name "alpha-holders-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Lecture des détenteurs ALPHA : bloc $(jq -r .block holders.json)"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 5; done
+
+      - name: Signaler un contrôle échoué
+        if: steps.read.outputs.code != '0'
+        run: |
+          echo "::error::La lecture ne correspond pas à la chaîne ou un nœud n'a pas répondu (code ${{ steps.read.outputs.code }})."
+          exit 1
