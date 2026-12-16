@@ -1,0 +1,19 @@
+# Diagnostic manuel des nœuds publics BSC (lancé à la main ou quand le script change).
+name: Diagnostic des nœuds BSC
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/probe-rpcs.mjs]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node scripts/probe-rpcs.mjs
