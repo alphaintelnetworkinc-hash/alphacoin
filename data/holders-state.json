@@ -1,0 +1,10 @@
+{
+ "token": "0x7843651ba7845238413acb85b0f643286dffa118",
+ "chainId": 56,
+ "startBlock": 95646252,
+ "lastBlock": 95646251,
+ "balances": {},
+ "transfers": 0,
+ "firstMint": null,
+ "chunk": 500
+}

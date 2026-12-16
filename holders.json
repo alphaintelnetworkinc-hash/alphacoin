@@ -1,0 +1,63 @@
+{
+ "token": "0x7843651bA7845238413ACb85B0F643286dFfa118",
+ "symbol": "ALPHA",
+ "chainId": 56,
+ "decimals": 18,
+ "generatedAt": "2026-12-16T19:10:22.591Z",
+ "block": 95646251,
+ "blockTime": "2026-04-30T23:59:59.000Z",
+ "complete": false,
+ "source": "Transfer events of the ALPHA contract, read from public BNB Smart Chain nodes; totals checked against totalSupply() and balanceOf().",
+ "totalSupply": "1000000000000000000000000000",
+ "totalSupplyTokens": "1000000000",
+ "burnedTokens": "0",
+ "holderCount": null,
+ "transfers": 0,
+ "firstMint": null,
+ "known": [
+  {
+   "address": "0xd7385f4900ab91a27b267663ed14c7ffd4612672",
+   "label_en": "Kursin treasury (wallet set at deployment)",
+   "label_fr": "Trésorerie Kursin (portefeuille fixé au déploiement)",
+   "balance": "0",
+   "tokens": "0",
+   "share": "0.0000"
+  },
+  {
+   "address": "0x5245fdb3906c00828a364f8780c875a872a2efba",
+   "label_en": "Second wallet set at deployment",
+   "label_fr": "Second portefeuille fixé au déploiement",
+   "balance": "999999139481189993616545961",
+   "tokens": "999999139.481189993616545961",
+   "share": "99.9999"
+  },
+  {
+   "address": "0x7afd534e82540a19b2ecbd83d809812cefcddbbb",
+   "label_en": "ALPHA / USDT pool on PancakeSwap V2",
+   "label_fr": "Pool ALPHA / USDT sur PancakeSwap V2",
+   "balance": "828162999548300674929",
+   "tokens": "828.162999548300674929",
+   "share": "0.0000"
+  },
+  {
+   "address": "0x000000000000000000000000000000000000dead",
+   "label_en": "Burn address (tokens out of circulation)",
+   "label_fr": "Adresse de brûlage (jetons retirés de la circulation)",
+   "balance": "0",
+   "tokens": "0",
+   "share": "0.0000"
+  }
+ ],
+ "others": {
+  "count": null,
+  "balance": "32355810458082779110",
+  "tokens": "32.35581045808277911",
+  "share": "0.0000"
+ },
+ "scanError": "limit exceeded",
+ "checks": {
+  "sumMatchesSupply": null,
+  "knownMatchOnChain": null,
+  "noNegativeBalance": true
+ }
+}
