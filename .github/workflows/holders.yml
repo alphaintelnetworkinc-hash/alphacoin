@@ -56,7 +56,9 @@ jobs:
           old=$(git show HEAD:holders.json 2>/dev/null | jq -c "$key" 2>/dev/null || echo none)
           last=$(git log -1 --format=%ct -- holders.json 2>/dev/null || echo 0)
           age=$(( $(date +%s) - ${last:-0} ))
-          if [ "$new" = "$old" ] && [ "$age" -lt 86000 ]; then echo "Parts inchangées, publiées il y a moins d'un jour."; exit 0; fi
+          # Tant que l'historique n'est pas entièrement lu, on garde toujours la progression.
+          scanning=$(jq -r '.checks.scannedToHead' holders.json)
+          if [ "$scanning" = "true" ] && [ "$new" = "$old" ] && [ "$age" -lt 86000 ]; then echo "Parts inchangées, publiées il y a moins d'un jour."; exit 0; fi
           git config user.name "alpha-holders-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Lecture des détenteurs ALPHA : bloc $(jq -r .block holders.json)"
