@@ -58,7 +58,8 @@ const server = http.createServer(async (req, res) => {
   if (method === "eth_getLogs") {
     const f = params[0];
     const a = Number(BigInt(f.fromBlock)), b = Number(BigInt(f.toBlock));
-    if (a < archiveFrom) return reply(null, { code: -32701, message: "Archive requests require a personal token." });
+    // Grappe inégale : sous archiveFrom rien n'est servi ; juste au-dessus, un serveur sur trois refuse.
+    if (a < archiveFrom || (a < archiveFrom + 3_000_000 && calls % 3 === 1)) return reply(null, { code: -32701, message: "Archive requests require a personal token." });
     if (b - a + 1 > 50_000) return reply(null, { code: -32005, message: "block range is too large" });
     if (calls % 7 === 0) return reply(null, { code: -32005, message: "limit exceeded" });
     const logs = events.filter((e) => e.block >= a && e.block <= b).map((e, i) => ({
@@ -78,7 +79,7 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const url = `http://127.0.0.1:${server.address().port}`;
 
 const dir = await mkdtemp(join(tmpdir(), "holders-"));
-Object.assign(process.env, { RPC_URLS: url, OUT_FILE: join(dir, "holders.json"), STATE_FILE: join(dir, "state.json"), QUIET: "1", LOOKBACK_DAYS: "40" });
+Object.assign(process.env, { RPC_URLS: url, OUT_FILE: join(dir, "holders.json"), STATE_FILE: join(dir, "state.json"), QUIET: "1", LOOKBACK_DAYS: "40", SLEEP_SCALE: "0.01" });
 const here = dirname(fileURLToPath(import.meta.url));
 const { run, share, tokens } = await import(join(here, "holders.mjs"));
 const positive = () => [...bal.entries()].filter(([, v]) => v > 0n);
@@ -94,6 +95,7 @@ assert.equal(tokens(-2n * E18), "-2");
 // 1. Première lecture : l'ancien acheteur U(1) n'est jamais vu → reste non identifié = son solde exact
 let out = await run();
 assert.ok(out.transfersSince.block >= archiveFrom && out.transfersSince.block < archiveFrom + 100_000, `départ ${out.transfersSince.block}`);
+assert.equal(JSON.parse(await readFile(process.env.STATE_FILE, "utf8")).gaps.length, 0);
 assert.equal(out.checks.scannedToHead, true);
 assert.equal(out.totalSupply, supply.toString());
 assert.equal(out.unidentified.balance, bal.get(U(1)).toString());

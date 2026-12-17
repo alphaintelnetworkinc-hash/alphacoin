@@ -25,7 +25,7 @@ const CHAIN_ID = 56;
 const DECIMALS = 18;
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const ZERO = "0x0000000000000000000000000000000000000000";
-const STATE_VERSION = 2;
+const STATE_VERSION = 3;
 
 // Adresses nommées. Tous les autres détenteurs sont regroupés, sans chercher qui ils sont.
 export const KNOWN = [
@@ -47,7 +47,8 @@ const LOOKBACK_DAYS = Number(process.env.LOOKBACK_DAYS || 60);
 const MIN_CHUNK = Number(process.env.MIN_CHUNK || 200);
 const started = Date.now();
 const log = (...a) => { if (!process.env.QUIET) console.log(...a); };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const SLEEP_SCALE = Number(process.env.SLEEP_SCALE ?? 1);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms * SLEEP_SCALE));
 
 // ---------- JSON-RPC ----------
 let reqId = 1;
@@ -117,13 +118,17 @@ const balanceOf = (a) => call("0x70a08231" + a.slice(2).padStart(64, "0"));
 async function earliestServed(head) {
   let lo = Math.max(1, head - Math.floor(LOOKBACK_DAYS * 86400 / 0.45));
   let hi = head - 100;
+  // Les nœuds publics sont des grappes : certains serveurs gardent plus d'historique que d'autres.
+  // Un bloc compte comme servi si au moins un essai réussit.
   const served = async (b) => {
-    for (let i = 0; i < 6; i++) {
+    let archive = 0;
+    for (let i = 0; i < 8; i++) {
       const r = await getLogs(b, b + 9);
-      if (r.archive) return false;
       if (r.logs) return true;
+      if (r.archive) { if (++archive >= 5) return false; await sleep(400); continue; }
       await sleep(1000 * (i + 1));
     }
+    if (archive) return false;
     throw new Error("aucun nœud ne répond à eth_getLogs");
   };
   if (await served(lo)) return lo;
@@ -168,7 +173,7 @@ export async function run() {
   const seen = new Set(state.seen);
   let chunk = state.chunk || 1000;
   let from = state.lastBlock + 1;
-  let failures = 0;
+  let failures = 0, archiveTries = 0;
   let scanError = null;
   let lastSave = Date.now();
   const save = async () => {
@@ -182,14 +187,20 @@ export async function run() {
     const to = Math.min(from + chunk - 1, safeHead);
     const r = await getLogs(from, to);
     if (r.archive) {
-      // La fenêtre gratuite a dépassé notre position (passages manqués trop longtemps) :
+      // Souvent un seul serveur de la grappe qui a moins d'historique : on réessaie la même plage.
+      if (++archiveTries < 12) { await sleep(500 + 200 * archiveTries); continue; }
+      archiveTries = 0;
+      // La fenêtre gratuite a vraiment dépassé notre position (passages manqués trop longtemps) :
       // les transferts sautés ne sont pas inventés, leurs détenteurs restent « non identifiés ».
       const next = await earliestServed(safeHead);
-      log(`Bloc ${from} plus servi gratuitement : saut au bloc ${next}.`);
-      state.gaps = (state.gaps || []).concat([[from, next - 1]]);
-      from = next; state.lastBlock = next - 1;
+      if (next > from) {
+        log(`Bloc ${from} plus servi gratuitement : saut au bloc ${next}.`);
+        state.gaps = (state.gaps || []).concat([[from, next - 1]]);
+        from = next; state.lastBlock = next - 1;
+      } else if (++failures > 40) { scanError = r.error; break; }
       continue;
     }
+    archiveTries = 0;
     if (!r.logs) {
       failures++;
       if (failures % 5 === 0) log(`eth_getLogs ${from}-${to} : ${r.error}`);
