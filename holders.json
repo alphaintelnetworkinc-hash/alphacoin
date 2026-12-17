@@ -3,17 +3,22 @@
  "symbol": "ALPHA",
  "chainId": 56,
  "decimals": 18,
- "generatedAt": "2026-12-16T19:10:22.591Z",
- "block": 95646251,
- "blockTime": "2026-04-30T23:59:59.000Z",
+ "generatedAt": "2026-12-17T00:21:01.048Z",
+ "block": 139776299,
+ "blockTime": "2026-12-17T00:21:00.000Z",
+ "method": "Current balances read with balanceOf() and totalSupply() on public BNB Smart Chain nodes, for every address seen in an ALPHA transfer since the oldest block those nodes serve for free.",
+ "transfersSince": {
+  "block": 129908072,
+  "time": "2026-10-26T13:47:36.000Z"
+ },
+ "scannedTo": 129908071,
  "complete": false,
- "source": "Transfer events of the ALPHA contract, read from public BNB Smart Chain nodes; totals checked against totalSupply() and balanceOf().",
  "totalSupply": "1000000000000000000000000000",
  "totalSupplyTokens": "1000000000",
  "burnedTokens": "0",
- "holderCount": null,
+ "holderCount": 2,
+ "addressesSeen": 0,
  "transfers": 0,
- "firstMint": null,
  "known": [
   {
    "address": "0xd7385f4900ab91a27b267663ed14c7ffd4612672",
@@ -49,15 +54,20 @@
   }
  ],
  "others": {
-  "count": null,
+  "count": 0,
+  "balance": "0",
+  "tokens": "0",
+  "share": "0.0000"
+ },
+ "unidentified": {
   "balance": "32355810458082779110",
   "tokens": "32.35581045808277911",
   "share": "0.0000"
  },
- "scanError": "limit exceeded",
+ "scanError": null,
  "checks": {
-  "sumMatchesSupply": null,
-  "knownMatchOnChain": null,
-  "noNegativeBalance": true
+  "sumMatchesSupply": false,
+  "noNegativeRest": true,
+  "scannedToHead": false
  }
 }
