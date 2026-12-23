@@ -3,15 +3,15 @@
  "symbol": "ALPHA",
  "chainId": 56,
  "decimals": 18,
- "generatedAt": "2026-12-23T06:38:44.867Z",
- "block": 140978165,
- "blockTime": "2026-12-23T06:38:44.000Z",
+ "generatedAt": "2026-12-23T13:53:11.895Z",
+ "block": 141036059,
+ "blockTime": "2026-12-23T13:53:11.000Z",
  "method": "Current balances read with balanceOf() and totalSupply() on public BNB Smart Chain nodes, for every address seen in an ALPHA transfer since the oldest block those nodes serve for free.",
  "transfersSince": {
   "block": 129905452,
   "time": "2026-10-26T13:27:57.000Z"
  },
- "scannedTo": 140935314,
+ "scannedTo": 141034946,
  "complete": false,
  "totalSupply": "1000000000000000000000000000",
  "totalSupplyTokens": "1000000000",
@@ -68,6 +68,6 @@
  "checks": {
   "sumMatchesSupply": false,
   "noNegativeRest": true,
-  "scannedToHead": false
+  "scannedToHead": true
  }
 }
