@@ -4,7 +4,7 @@
  "chainId": 56,
  "windowStart": 129905452,
  "windowStartTime": 1793021277,
- "lastBlock": 142510101,
+ "lastBlock": 142706446,
  "seen": [],
  "transfers": 0,
  "gaps": [
@@ -79,6 +79,10 @@
   [
    142318607,
    142503562
+  ],
+  [
+   142510102,
+   142698501
   ]
  ],
  "chunk": 50000
